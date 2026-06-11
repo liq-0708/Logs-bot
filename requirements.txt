@@ -1,0 +1,6 @@
+py-cord ==  2.5.0
+toml == 0.10.2
+pytz == 2024.1
+requests == 2.31.0
+zhconv
+dotenv
