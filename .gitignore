@@ -1,3 +1,5 @@
 database/
 db/
 .pyc
+cogs/__pycache__
+app_py/__pycache__
