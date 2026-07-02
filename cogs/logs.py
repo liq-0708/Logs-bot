@@ -36,12 +36,14 @@ class LogsCog(discord.Cog):
 
     @commands.Cog.listener()
     async def on_raw_audit_log_entry(self, event):
+        action_name = getattr(event.action_type, 'name', str(event.action_type))
         embed = discord.Embed(
             title="🛡️ 审核日志",
-            description=f"<@{event.user_id}> 执行了操作 `{event.action}`",
+            description=f"<@{event.user_id}> 执行了操作 `{action_name}`",
             color=discord.Color.light_grey()
         )
         await self.send_log(event.guild_id, "audit_channel", embed)
+
 
     @commands.Cog.listener()
     async def on_auto_moderation_rule_create(self, rule: discord.AutoModRule):
@@ -235,7 +237,7 @@ class LogsCog(discord.Cog):
         await self.send_log(member.thread.guild.id, "message_channel", embed)
 
     @commands.Cog.listener()
-    async def on_raw_thread_member_remove(self, payload: discord.RawThreadMembersUpdate):
+    async def on_raw_thread_member_remove(self, payload: discord.RawThreadMembersUpdateEvent):
         embed = discord.Embed(
             title="🧵 成员离开讨论串",
             description=f"讨论串 ID：`{payload.thread_id}`",
@@ -289,7 +291,7 @@ class LogsCog(discord.Cog):
         await self.send_log(payload.guild_id, "member_channel", embed)
 
     @commands.Cog.listener()
-    async def on_raw_member_update(self, payload: discord.RawMemberUpdateEvent):
+    async def on_raw_member_update(self, payload):
         embed = discord.Embed(
             title="📝 成员资料更新",
             description=f"<@{payload.user.id}> (`{payload.user.id}`)",

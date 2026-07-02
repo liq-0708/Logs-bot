@@ -182,12 +182,12 @@ class SetupWizardCog(discord.Cog):
             if u: final_overwrites[u] = discord.PermissionOverwrite(read_messages=True)
 
         category = await guild.create_category("𝐋𝐨𝐠𝐬", overwrites=final_overwrites)
-        audit_ch   = await guild.create_text_channel("🛡️审核与管理", category=category)
-        msg_ch     = await guild.create_text_channel("💬消息与讨论", category=category)
-        member_ch  = await guild.create_text_channel("👥成员与语音", category=category)
-        misc_ch    = await guild.create_text_channel("⚙️频道与其他", category=category)
-        raid_ch    = await guild.create_text_channel("🚨防炸群警告", category=category)
-        attach_ch  = await guild.create_text_channel("📁附件记录",   category=category)
+        audit_ch   = await guild.create_text_channel("审核与管理", category=category)
+        msg_ch     = await guild.create_text_channel("消息与讨论", category=category)
+        member_ch  = await guild.create_text_channel("成员与语音", category=category)
+        misc_ch    = await guild.create_text_channel("频道与其他", category=category)
+        raid_ch    = await guild.create_text_channel("防炸群警告", category=category)
+        attach_ch  = await guild.create_text_channel("附件记录",   category=category)
 
         db.update_guild_config(guild.id, {
             "category_id":        category.id,
@@ -209,7 +209,7 @@ class SetupWizardCog(discord.Cog):
 
     @slash_command(name="reset_logs", description="取消日志记录，删除全部 Logs 频道并清除配置")
     @commands.has_permissions(administrator=True)
-    async def reset_logs(self, ctx: discord.ApplicationContext):
+    async def reset(self, ctx: discord.ApplicationContext):
         await ctx.response.defer(ephemeral=True)
         guild = ctx.guild
         config = db.get_guild_config(guild.id)
@@ -236,7 +236,7 @@ class SetupWizardCog(discord.Cog):
         data.pop(str(guild.id), None)
         save_guilds(data)
 
-        await ctx.followup.send(f"✅ 已删除 {deleted_count} 个 Logs 频道并清除全部配置。")
+        await ctx.followup.send(f"✅ 已清除设置")
 
 def setup(bot):
     bot.add_cog(SetupWizardCog(bot))
