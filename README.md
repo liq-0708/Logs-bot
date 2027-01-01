@@ -53,6 +53,6 @@ docker run -d --restart unless-stopped -v ./database:/app/database logs-bot
 | --- | --- |
 | 所有显示在 Discord 里的文字、表情、颜色 | `texts.toml`，改完重启 |
 | 监听器的分类和默认开关 | `app_py/events.py` |
-| 防炸群的触发条件 | `cogs/anti-raid.py` 最上面 |
+| 防炸群的触发条件、封禁时删除多久以内的消息 | `cogs/anti-raid.py` 最上面 |
 
 伺服器的设定存放在 `database/guilds.json`，由机器人自己管理。

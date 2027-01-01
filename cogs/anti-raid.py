@@ -13,7 +13,7 @@ from app_py.events import log_channel
 
 WINDOW_SECONDS = 10  # 几秒之内
 CHANNEL_LIMIT = 3  # 在几个不同的频道发送无意义消息，就自动封禁
-DELETE_SECONDS = 0  # 自动封禁时，顺便删除对方最近几秒内的消息（0 = 不删，最多 604800）
+DELETE_SECONDS = 3600  # 自动封禁时，顺便删除对方最近几秒内的消息（0 = 不删，最多 604800，也就是 7 天）
 
 ONLY_LINK = re.compile(r"https?://\S+")
 ENGLISH_NAME = re.compile(r"[A-Za-z0-9 _.]+")
