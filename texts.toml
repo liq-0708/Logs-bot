@@ -1,0 +1,1488 @@
+# ═══════════════════════════════════════════════════════════════════════
+#  所有会显示在 Discord 里的内容都在这个文件，改完重启机器人就会生效。
+#  目前都是范本，等确认机器人可以使用之后再逐项定稿。
+#
+#  {花括号} 是变量，会换成实际内容。每个监听器上方都列出了它能用的变量。
+#  一行里的变量如果全都没有值（例如消息太旧、机器人没有缓存），那一行会自动隐藏。
+#  不想显示某一行或某一栏，直接删掉就可以。
+#
+#  每个监听器可以写：
+#    label        在 /logs 面板里的名称（最多 100 字）
+#    hint         面板里的小字说明，可以不写（最多 100 字）
+#    title        标题
+#    description  正文，可以写很多行
+#    fields       分栏，inline = true 会并排显示
+#    fallback     正文和分栏都没有内容时，改为显示这句
+#    footer       页脚小字
+#    thumbnail    右上角的小图，通常是 "{avatar}"
+#    color        颜色，例如 red、green、orange、blurple、gold，或 "#ff8800"
+# ═══════════════════════════════════════════════════════════════════════
+
+
+# ═══════════════════════════ 指令 ═══════════════════════════
+# name 只能用小写字母、数字、中文、底线和减号，不能有空格
+
+[commands.setup]
+name = "setup"
+description = "配置日志"
+
+[commands.logs]
+name = "logs"
+description = "选择要使用哪些日志监听器"
+
+[commands.reset_logs]
+name = "reset_logs"
+description = "取消日志记录，删除全部 Logs 频道并清除配置"
+
+
+# ═══════════════════════════ 频道名称 ═══════════════════════════
+# audit 到 attachment 这六个，同时也是 /logs 面板里的分类名称
+
+[channels]
+setup = "logs-setup"
+category = "𝐋𝐨𝐠𝐬"
+audit = "审核与管理"
+message = "消息与讨论"
+member = "成员与语音"
+misc = "频道与其他"
+anti_raid = "防炸群警告"
+attachment = "附件记录"
+
+
+# ═══════════════════════════ /setup 配置向导 ═══════════════════════════
+
+[setup]
+go = "请前往 {channel} 进行下一步"
+missing = "机器人缺少这些权限，无法开始配置：{permissions}"
+limited = "⚠️ 机器人缺少这些权限，部分功能会用不了：{permissions}"
+
+step_everyone = """
+──────────────────────────────
+**[1/6] @everyone 权限身份组**
+{roles}
+一键取消全部，或跳过。
+"""
+
+step_everyone_none = """
+──────────────────────────────
+**[1/6] @everyone 权限身份组**
+✅ 目前没有身份组拥有此权限。
+"""
+everyone_done = "✅ 已取消。"
+everyone_failed = "⚠️ 以下身份组层级高于机器人，跳过：{roles}"
+
+step_admins = """
+──────────────────────────────
+**[2/6] 管理员**（可无视权限查看所有 Log 频道）
+身份组：
+{roles}
+用户：
+{users}
+"""
+
+step_mentionable = """
+──────────────────────────────
+**[3/6] 可被任意人 @ 的身份组**（留意通知轰炸风险）
+{roles}
+"""
+
+step_notify = """
+──────────────────────────────
+**[4/6] 防炸群通知对象**
+发送 @身份组 / @用户 后自动进入下一步，不需要则跳过。
+"""
+
+step_events = """
+──────────────────────────────
+**[5/6] 选择监听器**
+选好之后按「完成」。之后随时可以用 /logs 修改。
+"""
+
+step_viewers = """
+──────────────────────────────
+**[6/6] Log 频道查看权限**
+发送 @身份组 / @用户 后自动完成配置。仅管理员可看则跳过。
+"""
+
+working = """
+──────────────────────────────
+⏳ 正在创建频道并应用设定...
+"""
+done = "✅ 配置完成！Logs 分类已生成，此频道将在 5 秒后自动删除。"
+timeout = "⌛ 太久没有操作，已取消配置，此频道将在 5 秒后自动删除。"
+failed = "❌ 配置失败：{error}\n处理好之后请删除此频道，再重新使用 /setup。"
+
+received = "✅" # 收到 @ 之后，机器人加上的反应
+
+[setup.buttons]
+remove = "一键取消全部"
+keep = "跳过"
+next = "下一步"
+skip_notify = "跳过（不通知任何人）"
+skip_viewers = "跳过（仅管理员可看）"
+
+
+# ═══════════════════════════ /logs 开关面板 ═══════════════════════════
+
+[panel]
+title = "📋 日志监听器"
+description = """
+先选分类，再勾选要记录的项目。勾选就是记录，取消就是不记录，改动立刻生效。
+
+**{group}**（已开启 {on}/{total}）
+{events}
+"""
+line_on = "🟢 {label}"
+line_off = "⚫ {label}"
+color = "blurple"
+group_placeholder = "选择分类"
+group_option = "{group}（{on}/{total}）"
+event_placeholder = "勾选要记录的项目"
+button_all = "本分类全开"
+button_none = "本分类全关"
+button_default = "本分类恢复默认"
+button_done = "完成"
+not_ready = "⚠️ 还没有这些日志频道，请使用 /setup 建立：{channels}"
+
+
+# ═══════════════════════════ /reset_logs ═══════════════════════════
+
+[reset]
+done = "✅ 已清除设置"
+
+
+# ═══════════════════════════ 防炸群 ═══════════════════════════
+
+[anti_raid]
+alert = "请注意可疑账号！"
+reason_name = "名字仅为英文且无头像"
+reason_new = "账号创建于 1 个月内 ({days} 天前)"
+button_ban = "立即封禁 (Ban)"
+no_permission = "您没有权限封禁成员。"
+banned = "已封禁 {user}。"
+forbidden = "机器人权限不足，无法封禁该成员。"
+not_found = "找不到该成员（可能已经离开或被封禁）。"
+
+# 侦测到炸群、但机器人权限不足封不了人时发出
+# 变量：{user} {user_name} {user_id} {avatar}
+[anti_raid.ban_failed]
+title = "🚨 侦测到炸群，但无法封禁"
+description = """
+**成员**: {user} (`{user_id}`)
+**原因**: 机器人权限不足，或对方的身份组高于机器人，请尽快手动处理。
+"""
+color = "red"
+
+
+# ═══════════════════════════ 出错时的回复 ═══════════════════════════
+
+[errors]
+no_permission = "只有管理员可以使用这个指令。"
+failed = "执行时出错了，请稍后再试。"
+
+# 短时间内日志太多、来不及发送时补上的说明
+# 变量：{count}
+[dropped]
+title = "⚠️ 日志过多"
+description = "短时间内事件太多，有 {count} 条日志没有记录。"
+color = "orange"
+
+
+# ═══════════════════ Discord 审核日志里显示的操作原因 ═══════════════════
+
+[reasons]
+everyone = "Logs Setup: 取消提及权限"
+setup_done = "配置向导流程已结束"
+reset = "reset_logs 指令触发"
+ban_button = "管理员手动封禁（可疑账号）"
+raid = "自动防炸群：短时间内跨频道发送无意义消息"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  🛡️  审核与管理
+# ═══════════════════════════════════════════════════════════════════════
+
+# 变量：{user} {user_name} {user_id} {avatar} {action} {target} {changes} {reason}
+[events.audit_log]
+label = "审核日志"
+title = "🛡️ 审核日志"
+description = "{user} 执行了操作 `{action}`"
+fields = [
+  { name = "对象", value = "{target}" },
+  { name = "内容", value = "{changes}" },
+  { name = "原因", value = "{reason}" },
+]
+color = "light_grey"
+
+# 变量：{rule} {rule_id} {trigger} {actions} {enabled} {user} {user_name} {user_id} {avatar}
+[events.automod_rule_create]
+label = "自动管理规则创建"
+title = "🛡️ 自动管理规则 ＋ 创建"
+description = """
+规则：**{rule}**
+创建者：{user}
+触发条件：{trigger}
+处理方式：{actions}
+"""
+color = "green"
+
+# 变量：{rule} {rule_id} {trigger} {actions} {enabled} {user} {user_name} {user_id} {avatar}（user 是当初创建规则的人）
+[events.automod_rule_update]
+label = "自动管理规则更新"
+title = "🛡️ 自动管理规则 ✏️ 更新"
+description = """
+规则：**{rule}**
+触发条件：{trigger}
+处理方式：{actions}
+启用：{enabled}
+"""
+color = "orange"
+
+# 变量：{rule} {rule_id} {trigger} {actions} {enabled} {user} {user_name} {user_id} {avatar}（user 是当初创建规则的人）
+[events.automod_rule_delete]
+label = "自动管理规则删除"
+title = "🛡️ 自动管理规则 🗑️ 删除"
+description = "规则：**{rule}**"
+color = "red"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {channel_name} {channel_id} {rule_id} {trigger} {action} {keyword} {matched} {content}
+[events.automod_action]
+label = "自动管理触发"
+title = "🛡️ 自动管理触发"
+fields = [
+  { name = "触发用户", value = "{user}", inline = true },
+  { name = "规则 ID", value = "`{rule_id}`", inline = true },
+  { name = "频道", value = "{channel}", inline = true },
+  { name = "处理方式", value = "{action}", inline = true },
+  { name = "匹配内容", value = "{matched}" },
+  { name = "原始消息", value = "{content}" },
+]
+color = "red"
+
+# 变量：{user} {user_name} {user_id} {avatar}
+[events.member_ban]
+label = "成员被封禁"
+title = "🔨 成员被封禁"
+description = "{user} (`{user_id}`)"
+thumbnail = "{avatar}"
+color = "red"
+
+# 变量：{user} {user_name} {user_id} {avatar}
+[events.member_unban]
+label = "成员解封"
+title = "🕊️ 成员解封"
+description = "{user} (`{user_id}`)"
+thumbnail = "{avatar}"
+color = "green"
+
+# 变量：{guild} {changes}
+[events.guild_update]
+label = "伺服器设置更新"
+title = "🏢 伺服器更新"
+description = "{changes}"
+fallback = "伺服器设置已更改"
+color = "blurple"
+
+# 变量：{role} {role_name} {role_id}
+[events.role_create]
+label = "身份组创建"
+title = "🎭 身份组 ＋ 创建"
+description = "{role} (`{role_id}`)"
+color = "green"
+
+# 变量：{role} {role_name} {role_id}
+[events.role_delete]
+label = "身份组删除"
+title = "🎭 身份组 🗑️ 删除"
+description = "**{role_name}** (`{role_id}`)"
+color = "red"
+
+# 变量：{role} {role_name} {role_id} {changes}
+[events.role_update]
+label = "身份组更新"
+title = "🎭 身份组 ✏️ 更新"
+description = """
+{role}
+{changes}
+"""
+color = "orange"
+
+# 变量：{role} {role_name} {role_id} {old} {new}
+[events.role_position]
+label = "身份组排序变动"
+hint = "拖动一个身份组会让很多个一起变动，量很大"
+title = "🎭 身份组 ↕️ 排序"
+description = "{role}：`{old}` → `{new}`"
+color = "blurple"
+
+# 变量：{integration} {integration_id} {type} {user} {user_name} {user_id} {avatar}
+[events.integration_create]
+label = "机器人或整合服务加入"
+title = "🔌 整合服务 ＋ 新增"
+description = """
+**{integration}**（{type}）
+添加者：{user}
+"""
+color = "green"
+
+# 变量：{integration} {integration_id} {type} {user} {user_name} {user_id} {avatar}
+[events.integration_update]
+label = "机器人或整合服务更新"
+title = "🔌 整合服务 ✏️ 更新"
+description = "**{integration}**（{type}）"
+color = "orange"
+
+# 变量：{integration_id} {user} {user_name} {user_id} {avatar}（user 是被移除的机器人）
+[events.integration_delete]
+label = "机器人或整合服务移除"
+title = "🔌 整合服务 🗑️ 移除"
+description = """
+{user}
+整合 ID：`{integration_id}`
+"""
+color = "red"
+
+# 变量：{guild}
+[events.integrations_change]
+label = "整合服务变动（笼统通知）"
+hint = "和上面三项重复，只会说有变动"
+title = "🔌 整合服务有变动"
+color = "blurple"
+
+# 变量：{guild}
+[events.guild_available]
+label = "机器人上线"
+hint = "机器人启动，或 Discord 故障恢复时"
+title = "🟢 机器人已上线，开始记录"
+color = "green"
+
+# 变量：{guild}
+[events.guild_unavailable]
+label = "Discord 故障"
+hint = "故障期间日志可能发不出来"
+title = "🔴 伺服器因 Discord 故障暂时无法使用"
+color = "red"
+
+# 变量：{command} {user} {user_name} {user_id} {avatar} {channel} {channel_name} {channel_id}
+[events.bot_command]
+label = "有人使用本机器人的指令"
+title = "🤖 使用指令"
+description = "{user} 在 {channel} 使用了 `/{command}`"
+color = "blurple"
+
+# 变量：{command} {user} {user_name} {user_id} {avatar} {channel} {channel_name} {channel_id} {error}
+[events.bot_command_error]
+label = "本机器人的指令出错"
+title = "🤖 指令出错"
+description = """
+{user} 在 {channel} 使用 `/{command}` 时出错
+{error}
+"""
+color = "red"
+
+# 变量：{sku_id} {type} {ends} {user} {user_name} {user_id} {avatar}
+[events.entitlement_create]
+label = "付费权益新增"
+hint = "只有本机器人开通了付费功能才会触发"
+title = "💎 付费权益 ＋ 新增"
+description = """
+{type}（`{sku_id}`）
+购买者：{user}
+到期：{ends}
+"""
+color = "green"
+
+# 变量：{sku_id} {type} {ends} {user} {user_name} {user_id} {avatar}
+[events.entitlement_update]
+label = "付费权益更新"
+hint = "只有本机器人开通了付费功能才会触发"
+title = "💎 付费权益 ✏️ 更新"
+description = """
+{type}（`{sku_id}`）
+购买者：{user}
+到期：{ends}
+"""
+color = "orange"
+
+# 变量：{sku_id} {type} {ends} {user} {user_name} {user_id} {avatar}
+[events.entitlement_delete]
+label = "付费权益取消"
+hint = "只有本机器人开通了付费功能才会触发"
+title = "💎 付费权益 🗑️ 取消"
+description = """
+{type}（`{sku_id}`）
+购买者：{user}
+"""
+color = "red"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  💬  消息与讨论
+# ═══════════════════════════════════════════════════════════════════════
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {channel_name} {channel_id} {message_id} {link} {content} {attachments} {stickers}
+[events.message_create]
+label = "新消息"
+hint = "每一则消息都会记录，量非常大"
+title = "💬 新消息"
+description = "{content}"
+fields = [
+  { name = "作者", value = "{user}", inline = true },
+  { name = "频道", value = "{channel}", inline = true },
+  { name = "跳转", value = "[点击]({link})", inline = true },
+  { name = "附件", value = "{attachments}" },
+  { name = "贴纸", value = "{stickers}" },
+]
+color = "light_grey"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {channel_name} {channel_id} {message_id} {link} {before} {after} {removed}
+[events.message_edit]
+label = "消息编辑"
+title = "✏️ 消息编辑"
+fields = [
+  { name = "频道", value = "{channel}", inline = true },
+  { name = "消息 ID", value = "`{message_id}`", inline = true },
+  { name = "跳转", value = "[点击]({link})", inline = true },
+  { name = "作者", value = "{user}" },
+  { name = "编辑前内容", value = "{before}" },
+  { name = "编辑后内容", value = "{after}" },
+  { name = "移除的附件", value = "{removed}" },
+]
+color = "orange"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {channel_name} {channel_id} {message_id} {content} {attachments} {stickers} {backup}
+# backup 是下面那句话，只有「附件备份」开着、而且消息有附件时才有值
+[events.message_delete]
+label = "消息删除"
+title = "🗑️ 消息删除"
+fields = [
+  { name = "频道", value = "{channel}", inline = true },
+  { name = "消息 ID", value = "`{message_id}`", inline = true },
+  { name = "作者", value = "{user} (`{user_id}`)" },
+  { name = "内容", value = "{content}" },
+  { name = "附件", value = "{attachments}\n{backup}" },
+  { name = "贴纸", value = "{stickers}" },
+]
+backup = "*(已在📁附件记录中备份)*"
+footer = "若有附件，请查阅 📁附件记录 频道"
+color = "red"
+
+# 变量：{channel} {channel_name} {channel_id} {count} {messages}
+# messages 由下面的 line 一行一行组成，line 可用 {user} {user_name} {user_id} {avatar} {content}
+[events.message_bulk_delete]
+label = "批量消息删除"
+title = "🗑️ 批量消息删除"
+description = """
+{channel} 内 **{count}** 条消息被删除
+{messages}
+"""
+line = "{user}：{content}"
+color = "red"
+
+# 变量：{thread} {thread_name} {thread_id} {channel} {channel_name} {channel_id} {user} {user_name} {user_id} {avatar}
+[events.thread_create]
+label = "讨论串创建"
+title = "🧵 讨论串创建"
+description = """
+{thread}（由 {user} 创建）
+所在频道：{channel}
+"""
+color = "green"
+
+# 变量：{thread} {thread_name} {thread_id} {channel} {channel_name} {channel_id} {user} {user_name} {user_id} {avatar} {changes}
+[events.thread_update]
+label = "讨论串更新"
+title = "🧵 讨论串更新"
+description = """
+{thread}
+讨论串 ID：`{thread_id}`
+{changes}
+"""
+color = "blurple"
+
+# 变量：{thread_name} {thread_id} {channel} {channel_name} {channel_id} {user} {user_name} {user_id} {avatar}
+[events.thread_delete]
+label = "讨论串删除"
+title = "🧵 讨论串删除"
+description = """
+名称：**{thread_name}**
+讨论串 ID：`{thread_id}`
+所在频道：{channel}
+创建者：{user}
+"""
+color = "red"
+
+# 变量：{thread} {thread_name} {thread_id} {channel} {channel_name} {channel_id} {user} {user_name} {user_id} {avatar}
+[events.thread_visible]
+label = "讨论串重新开启"
+hint = "或是机器人刚获得查看它的权限"
+title = "🧵 讨论串重新开启"
+description = """
+{thread}
+所在频道：{channel}
+"""
+color = "green"
+
+# 变量：{thread} {thread_name} {thread_id} {channel} {channel_name} {channel_id} {user} {user_name} {user_id} {avatar}
+[events.thread_hidden]
+label = "机器人看不到讨论串了"
+hint = "机器人被移出讨论串，或失去查看权限"
+title = "🧵 机器人看不到这个讨论串了"
+description = """
+**{thread_name}** (`{thread_id}`)
+所在频道：{channel}
+"""
+color = "orange"
+
+# 变量：{thread} {thread_name} {thread_id} {channel} {channel_name} {channel_id} {user} {user_name} {user_id} {avatar}
+[events.thread_member_join]
+label = "成员加入讨论串"
+title = "🧵 成员加入讨论串"
+description = "{user} 加入了 {thread}"
+color = "green"
+
+# 变量：{thread} {thread_name} {thread_id} {channel} {channel_name} {channel_id} {user} {user_name} {user_id} {avatar}
+[events.thread_member_remove]
+label = "成员离开讨论串"
+title = "🧵 成员离开讨论串"
+description = """
+{user} 离开了 {thread}
+讨论串 ID：`{thread_id}`
+"""
+color = "orange"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {channel_name} {channel_id} {link} {question} {answer}
+[events.poll_vote_add]
+label = "投票"
+title = "📊 投票 ＋ 新增"
+description = """
+{user} 在 {channel} 投了票
+问题：{question}
+选择：{answer}
+[跳转]({link})
+"""
+color = "green"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {channel_name} {channel_id} {link} {question} {answer}
+[events.poll_vote_remove]
+label = "撤回投票"
+title = "📊 投票 － 撤销"
+description = """
+{user} 在 {channel} 撤回了投票
+问题：{question}
+选择：{answer}
+[跳转]({link})
+"""
+color = "orange"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {channel_name} {channel_id}
+[events.typing]
+label = "正在输入"
+hint = "有人开始打字就会记录，量非常大"
+title = "⌨️ 正在输入"
+description = "{user} 在 {channel} 正在输入"
+color = "light_grey"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  👥  成员与语音
+# ═══════════════════════════════════════════════════════════════════════
+
+# 变量：{user} {user_name} {user_id} {avatar} {created} {member_count}
+[events.member_join]
+label = "新成员加入"
+title = "👋 新成员加入"
+description = "{user} (`{user_id}`)"
+fields = [
+  { name = "账号创建", value = "{created}", inline = true },
+  { name = "目前人数", value = "{member_count}", inline = true },
+]
+thumbnail = "{avatar}"
+color = "green"
+
+# 变量：{user} {user_name} {user_id} {avatar} {joined} {roles} {member_count}
+[events.member_remove]
+label = "成员离开"
+title = "🚶 成员离开"
+description = "{user} (`{user_id}`)"
+fields = [
+  { name = "加入时间", value = "{joined}", inline = true },
+  { name = "目前人数", value = "{member_count}", inline = true },
+  { name = "身份组", value = "{roles}" },
+]
+thumbnail = "{avatar}"
+color = "red"
+
+# 变量：{user} {user_name} {user_id} {avatar} {old} {new}
+[events.member_nick]
+label = "成员昵称变更"
+title = "📝 成员昵称变更"
+description = """
+{user} (`{user_id}`)
+{old} → {new}
+"""
+color = "blurple"
+
+# 变量：{user} {user_name} {user_id} {avatar} {added} {removed}
+[events.member_roles]
+label = "成员身份组变更"
+title = "📝 成员身份组变更"
+description = """
+{user} (`{user_id}`)
+新增：{added}
+移除：{removed}
+"""
+color = "blurple"
+
+# 变量：{user} {user_name} {user_id} {avatar} {state}
+# state 会是下面 started 或 stopped 那句话，started 可用 {until}
+[events.member_timeout]
+label = "成员禁言与解除"
+title = "🔇 成员禁言"
+description = """
+{user} (`{user_id}`)
+{state}
+"""
+started = "禁言到 {until}"
+stopped = "已解除禁言"
+color = "orange"
+
+# 变量：{user} {user_name} {user_id} {avatar} {changes}
+[events.member_avatar]
+label = "成员的伺服器专属头像或横幅变更"
+title = "📝 伺服器专属头像变更"
+description = """
+{user} (`{user_id}`)
+{changes}
+"""
+thumbnail = "{avatar}"
+color = "blurple"
+
+# 变量：{user} {user_name} {user_id} {avatar} {state}
+# state 会是下面 started 或 stopped 那句话
+[events.member_boost]
+label = "成员加成伺服器"
+title = "💎 伺服器加成"
+description = "{user} {state}"
+started = "开始加成伺服器"
+stopped = "停止加成伺服器"
+color = "nitro_pink"
+
+# 变量：{user} {user_name} {user_id} {avatar}
+[events.member_pending]
+label = "成员通过规则验证"
+title = "✅ 成员通过规则验证"
+description = "{user} (`{user_id}`)"
+color = "green"
+
+# 变量：{user} {user_name} {user_id} {avatar} {changes}
+[events.member_other]
+label = "成员其他资料更新"
+title = "📝 成员资料更新"
+description = """
+{user} (`{user_id}`)
+{changes}
+"""
+color = "blurple"
+
+# 变量：{user} {user_name} {user_id} {avatar} {changes}
+[events.user_update]
+label = "用户名、全局头像变更"
+title = "📝 用户资料更新"
+description = """
+{user} (`{user_id}`)
+{changes}
+"""
+thumbnail = "{avatar}"
+color = "blurple"
+
+# 变量：{user} {user_name} {user_id} {avatar} {old} {new}
+[events.presence_status]
+label = "在线状态变化"
+hint = "上线、闲置、离线都会记录，量非常大"
+title = "🔵 在线状态"
+description = "{user} {old} → {new}"
+color = "light_grey"
+
+# 变量：{user} {user_name} {user_id} {avatar} {started} {stopped}
+# 每个活动用下面的 activity 组成，可用 {type} {name}
+[events.presence_activity]
+label = "游戏、音乐等活动变化"
+hint = "换一首歌也会记录，量非常大"
+title = "🎮 活动变化"
+description = """
+{user}
+开始：{started}
+结束：{stopped}
+"""
+activity = "{type} {name}"
+color = "light_grey"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {old_channel}
+[events.voice_join]
+label = "加入语音"
+title = "🎤 语音状态"
+description = "{user} 加入 {channel}"
+color = "green"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {old_channel}
+[events.voice_leave]
+label = "离开语音"
+title = "🎤 语音状态"
+description = "{user} 离开 {channel}"
+color = "red"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {old_channel}
+[events.voice_move]
+label = "切换语音频道"
+title = "🎤 语音状态"
+description = "{user} {old_channel} → {channel}"
+color = "orange"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {changes}
+[events.voice_server_mute]
+label = "被管理员静音或拒听"
+title = "🎤 伺服器静音"
+description = """
+{user} 在 {channel}
+{changes}
+"""
+color = "orange"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {changes}
+[events.voice_self_mute]
+label = "自己静音或拒听"
+hint = "每次开关麦克风都会记录，量很大"
+title = "🎤 自己静音"
+description = """
+{user} 在 {channel}
+{changes}
+"""
+color = "light_grey"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {changes}
+[events.voice_stream]
+label = "开始或结束直播（屏幕分享）"
+title = "🖥️ 语音直播"
+description = """
+{user} 在 {channel}
+{changes}
+"""
+color = "blurple"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {changes}
+[events.voice_video]
+label = "开启或关闭摄像头"
+title = "📷 摄像头"
+description = """
+{user} 在 {channel}
+{changes}
+"""
+color = "blurple"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {changes}
+[events.voice_stage]
+label = "舞台举手、上台、下台"
+title = "🎭 舞台发言"
+description = """
+{user} 在 {channel}
+{changes}
+"""
+color = "blurple"
+
+# 变量：{topic} {channel} {channel_name} {channel_id}
+[events.stage_create]
+label = "舞台开启"
+title = "🎭 舞台开启"
+description = """
+{channel}
+主题：{topic}
+"""
+color = "green"
+
+# 变量：{topic} {old_topic} {channel} {channel_name} {channel_id}
+[events.stage_update]
+label = "舞台更新"
+title = "🎭 舞台更新"
+description = """
+{channel}
+主题：{topic}
+"""
+color = "orange"
+
+# 变量：{topic} {channel} {channel_name} {channel_id}
+[events.stage_delete]
+label = "舞台结束"
+title = "🎭 舞台结束"
+description = "{channel_name}"
+color = "red"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  ⚙️  频道与其他
+# ═══════════════════════════════════════════════════════════════════════
+
+# 变量：{channel} {channel_name} {channel_id} {type} {category}
+[events.channel_create]
+label = "频道创建"
+title = "➕ 频道创建"
+description = "{channel}（类型：{type}）"
+color = "green"
+
+# 变量：{channel} {channel_name} {channel_id} {type} {category}
+[events.channel_delete]
+label = "频道删除"
+title = "🗑️ 频道删除"
+description = "**{channel_name}** (`{channel_id}`)"
+color = "red"
+
+# 变量：{channel} {channel_name} {channel_id} {type} {category} {changes}
+[events.channel_update]
+label = "频道更新"
+title = "⚙️ 频道更新"
+description = """
+{channel}
+{changes}
+"""
+color = "blurple"
+
+# 变量：{channel} {channel_name} {channel_id} {type} {category} {old} {new}
+[events.channel_position]
+label = "频道排序变动"
+hint = "拖动一个频道会让很多个一起变动，量很大"
+title = "⚙️ 频道排序"
+description = "{channel}：`{old}` → `{new}`"
+color = "blurple"
+
+# 变量：{channel} {channel_name} {channel_id} {time}
+[events.channel_pins]
+label = "置顶消息更新"
+title = "📌 置顶消息更新"
+description = "{channel}"
+color = "blurple"
+
+# 变量：{added} {removed} {renamed}
+[events.emoji_update]
+label = "表情符号更新"
+title = "😀 表情符号更新"
+description = """
+新增：{added}
+删除：{removed}
+改名：{renamed}
+"""
+fallback = "表情符号有变动"
+color = "blurple"
+
+# 变量：{added} {removed} {renamed}
+[events.sticker_update]
+label = "贴纸更新"
+title = "🏷️ 贴纸更新"
+description = """
+新增：{added}
+删除：{removed}
+改名：{renamed}
+"""
+fallback = "伺服器贴纸有变动"
+color = "blurple"
+
+# 变量：{channel} {channel_name} {channel_id}
+[events.webhook_update]
+label = "Webhook 变动"
+title = "🪝 Webhook 变动"
+description = "{channel}"
+color = "blurple"
+
+# 变量：{code} {link} {channel} {channel_name} {channel_id} {user} {user_name} {user_id} {avatar} {expires} {max_uses} {temporary}
+[events.invite_create]
+label = "邀请链接创建"
+title = "🔗 邀请链接创建"
+fields = [
+  { name = "频道", value = "{channel}", inline = true },
+  { name = "代码", value = "`{code}`", inline = true },
+  { name = "创建者", value = "{user_name}", inline = true },
+  { name = "过期", value = "{expires}", inline = true },
+  { name = "可用次数", value = "{max_uses}", inline = true },
+]
+color = "green"
+
+# 变量：{code} {link} {channel} {channel_name} {channel_id}
+[events.invite_delete]
+label = "邀请链接删除"
+title = "🔗 邀请链接删除"
+description = "频道：{channel}  代码：`{code}`"
+color = "red"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {channel_name} {channel_id} {link} {emoji}
+[events.reaction_add]
+label = "添加反应"
+title = "⭐ 添加反应"
+description = """
+{user} 在 {channel} 反应了 {emoji}
+[跳转]({link})
+"""
+color = "green"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {channel_name} {channel_id} {link} {emoji}
+[events.reaction_remove]
+label = "移除反应"
+title = "⭐ 移除反应"
+description = """
+{user} 在 {channel} 移除了 {emoji}
+[跳转]({link})
+"""
+color = "orange"
+
+# 变量：{channel} {channel_name} {channel_id} {link}
+[events.reaction_clear]
+label = "清空全部反应"
+title = "⭐ 清空全部反应"
+description = """
+{channel}
+[跳转]({link})
+"""
+color = "red"
+
+# 变量：{channel} {channel_name} {channel_id} {link} {emoji}
+[events.reaction_clear_emoji]
+label = "清空特定反应"
+title = "⭐ 清空特定反应"
+description = """
+{channel} 的 {emoji}
+[跳转]({link})
+"""
+color = "red"
+
+# 变量：{event} {event_id} {description} {link} {place} {start} {end} {user} {user_name} {user_id} {avatar}
+[events.event_create]
+label = "预定活动创建"
+title = "📅 预定活动创建"
+description = """
+**{event}**
+{description}
+"""
+fields = [
+  { name = "地点", value = "{place}", inline = true },
+  { name = "开始", value = "{start}", inline = true },
+  { name = "结束", value = "{end}", inline = true },
+  { name = "创建者", value = "{user}", inline = true },
+]
+color = "green"
+
+# 变量：{event} {event_id} {description} {link} {place} {start} {end} {user} {user_name} {user_id} {avatar} {changes}
+[events.event_update]
+label = "预定活动更新"
+title = "📅 预定活动更新"
+description = """
+**{event}**
+{changes}
+"""
+color = "orange"
+
+# 变量：{event} {event_id} {description} {link} {place} {start} {end} {user} {user_name} {user_id} {avatar}
+[events.event_delete]
+label = "预定活动取消"
+title = "📅 预定活动取消"
+description = "**{event}**"
+color = "red"
+
+# 变量：{event} {event_id} {link} {user} {user_name} {user_id} {avatar}
+[events.event_user_add]
+label = "成员报名活动"
+title = "📅 参加活动"
+description = """
+{user}
+**{event}**
+"""
+color = "green"
+
+# 变量：{event} {event_id} {link} {user} {user_name} {user_id} {avatar}
+[events.event_user_remove]
+label = "成员取消报名活动"
+title = "📅 取消参加活动"
+description = """
+{user}
+**{event}**
+"""
+color = "orange"
+
+# 变量：{channel} {channel_name} {channel_id} {old} {status}
+[events.voice_status]
+label = "语音频道状态更新"
+title = "🎤 语音频道状态更新"
+description = "{channel} → {status}"
+color = "blurple"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {emoji} {sound}
+[events.voice_effect]
+label = "语音特效"
+hint = "机器人自己在那个语音频道里时才会收到"
+title = "✨ 语音特效"
+description = """
+{user} 在 {channel} 发送了特效
+表情：{emoji}
+音效：{sound}
+"""
+color = "gold"
+
+# 变量：{sound} {sound_id} {emoji} {user} {user_name} {user_id} {avatar}
+[events.sound_create]
+label = "音板声音新增"
+title = "🎵 音板声音 ＋ 新增"
+description = "**{sound}**"
+color = "green"
+
+# 变量：{sound} {sound_id} {emoji} {user} {user_name} {user_id} {avatar} {changes}
+[events.sound_update]
+label = "音板声音更新"
+title = "🎵 音板声音更新"
+description = """
+**{sound}**
+ID：`{sound_id}`
+{changes}
+"""
+color = "blurple"
+
+# 变量：{sound} {sound_id} {emoji} {user} {user_name} {user_id} {avatar}
+[events.sound_delete]
+label = "音板声音删除"
+title = "🎵 音板声音删除"
+description = """
+**{sound}**
+ID：`{sound_id}`
+"""
+color = "red"
+
+# 变量：{sounds}
+[events.sound_list]
+label = "音板列表更新"
+title = "🎵 音板列表更新"
+description = "伺服器音板声音列表已变动"
+color = "blurple"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  🚨  防炸群警告
+# ═══════════════════════════════════════════════════════════════════════
+
+# 变量：{user} {user_name} {user_id} {avatar} {created} {reasons}
+# reasons 由上面 [anti_raid] 的 reason_name、reason_new 组成
+[events.suspicious_join]
+label = "可疑账号提醒"
+hint = "新账号，或只有英文名又没头像"
+title = "⚠️ 发现可疑账号"
+description = """
+**成员**: {user} (`{user_id}`)
+**注册时间**: {created}
+**可疑原因**:
+{reasons}
+"""
+thumbnail = "{avatar}"
+color = "yellow"
+
+# 变量：{user} {user_name} {user_id} {avatar}
+[events.raid_ban]
+label = "自动封禁炸群者"
+hint = "关闭后就不会自动封禁"
+title = "🚨 自动防炸群拦截"
+description = """
+**成员**: {user} (`{user_id}`) 已被自动封禁。
+**原因**: 短时间内跨频道发送多条无意义消息（纯图片、纯链接或复读）。
+"""
+color = "red"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  📁  附件记录
+# ═══════════════════════════════════════════════════════════════════════
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {link} {message_id} {failed}
+# failed 是没能备份的档案，例如超过伺服器的上传上限
+[events.attachment_backup]
+label = "附件备份"
+title = "📁 附件备份"
+fields = [
+  { name = "作者", value = "{user} (`{user_id}`)", inline = true },
+  { name = "频道", value = "{channel}", inline = true },
+  { name = "跳转", value = "[点击]({link})", inline = true },
+  { name = "无法备份", value = "{failed}" },
+]
+footer = "消息 ID: {message_id}"
+color = "blurple"
+
+# 变量：{user} {user_name} {user_id} {avatar} {channel} {message_id} {files} {backup_link}
+# backup_link 是当初备份的那则消息，有备份时才有值
+[events.attachment_delete]
+label = "已删除消息的附件"
+title = "🗑️ 已删除消息的附件"
+description = """
+频道：{channel}
+作者：{user} (`{user_id}`)
+档案：{files}
+[查看备份]({backup_link})
+"""
+footer = "消息 ID: {message_id}"
+color = "red"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  共用的小片段
+# ═══════════════════════════════════════════════════════════════════════
+
+# {changes} 里每一行的写法
+[changes]
+line = "{name}：{old} → {new}"
+info = "{name}：{value}"
+updated = "{name}已更新"
+added = "{name} ＋ {items}"
+removed = "{name} － {items}"
+overwrite = "{target}：{items}"
+allow = "✅{permission}"
+deny = "❌{permission}"
+neutral = "➖{permission}"
+
+[values]
+none = "无"
+yes = "是"
+no = "否"
+empty = "*(空)*"
+no_text = "*(无文字内容)*"
+system = "系统"
+cleared = "*(已清空)*"
+never = "永不过期"
+unlimited = "不限"
+separator = ", "
+item = "- {item}"
+more = "…还有 {count} 个"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  翻译表：左边不能改，右边是显示的文字。没有列出的会显示原本的英文。
+# ═══════════════════════════════════════════════════════════════════════
+
+[names.fields]
+name = "名称"
+nick = "昵称"
+global_name = "显示名称"
+discriminator = "标签号码"
+tag = "伺服器标签"
+icon = "图标"
+icon_hash = "图标"
+avatar = "头像"
+avatar_hash = "头像"
+avatar_decoration = "头像装饰"
+banner = "横幅"
+banner_hash = "横幅"
+splash = "邀请背景"
+splash_hash = "邀请背景"
+discovery_splash = "探索页背景"
+discovery_splash_hash = "探索页背景"
+image = "封面"
+image_hash = "封面"
+guild_avatar = "伺服器专属头像"
+guild_banner = "伺服器专属横幅"
+guild_avatar_decoration = "伺服器专属头像装饰"
+description = "简介"
+topic = "简介"
+type = "类型"
+category = "分类"
+parent_id = "分类"
+nsfw = "年龄限制"
+slowmode_delay = "慢速模式（秒）"
+rate_limit_per_user = "慢速模式（秒）"
+default_thread_slowmode_delay = "讨论串慢速模式（秒）"
+default_thread_rate_limit_per_user = "讨论串慢速模式（秒）"
+bitrate = "比特率"
+user_limit = "人数上限"
+rtc_region = "语音区域"
+video_quality_mode = "视频画质"
+default_auto_archive_duration = "讨论串自动归档（分钟）"
+auto_archive_duration = "自动归档（分钟）"
+default_sort_order = "默认排序"
+default_reaction_emoji = "默认反应"
+requires_tag = "必须选标签"
+tags = "标签"
+available_tags = "标签"
+archived = "归档"
+locked = "锁定"
+invitable = "成员可邀请他人"
+pinned = "置顶"
+color = "颜色"
+colors = "颜色"
+hoist = "在成员列表单独显示"
+mentionable = "允许任何人 @"
+unicode_emoji = "图标表情"
+permissions = "权限"
+allow = "允许的权限"
+deny = "拒绝的权限"
+roles = "身份组"
+overwrite_target = "权限对象"
+owner = "拥有者"
+owner_id = "拥有者"
+afk_channel = "挂机频道"
+afk_channel_id = "挂机频道"
+afk_timeout = "挂机时间（秒）"
+verification_level = "验证等级"
+default_notifications = "默认通知"
+default_message_notifications = "默认通知"
+explicit_content_filter = "敏感内容过滤"
+mfa_level = "双重验证等级"
+nsfw_level = "年龄分级"
+preferred_locale = "伺服器语言"
+system_channel = "系统消息频道"
+system_channel_id = "系统消息频道"
+system_channel_flags = "系统消息"
+rules_channel = "规则频道"
+rules_channel_id = "规则频道"
+public_updates_channel = "社群更新频道"
+public_updates_channel_id = "社群更新频道"
+premium_tier = "加成等级"
+premium_subscription_count = "加成数量"
+premium_progress_bar_enabled = "显示加成进度条"
+vanity_url_code = "专属邀请链接"
+features = "伺服器功能"
+flags = "成员标记"
+communication_disabled_until = "禁言到期"
+mute = "被伺服器静音"
+deaf = "被伺服器拒听"
+self_mute = "静音"
+self_deaf = "拒听"
+self_stream = "直播"
+self_video = "摄像头"
+suppress = "作为听众"
+requested_to_speak_at = "举手时间"
+start_time = "开始时间"
+scheduled_start_time = "开始时间"
+end_time = "结束时间"
+scheduled_end_time = "结束时间"
+status = "状态"
+place = "地点"
+location = "地点"
+volume = "音量"
+emoji = "表情"
+emoji_name = "表情"
+available = "可用"
+channel_id = "频道"
+count = "数量"
+members_removed = "移除人数"
+delete_member_days = "未活跃天数"
+auto_moderation_rule_name = "规则"
+code = "代码"
+max_age = "有效时间（秒）"
+max_uses = "可用次数"
+uses = "已用次数"
+temporary = "临时成员"
+inviter_id = "创建者"
+enabled = "启用"
+trigger_type = "触发条件"
+trigger_metadata = "触发内容"
+actions = "处理方式"
+exempt_roles = "豁免的身份组"
+exempt_channels = "豁免的频道"
+
+[names.values]
+# 频道类型
+text = "文字频道"
+voice = "语音频道"
+news = "公告频道"
+stage_voice = "舞台频道"
+forum = "论坛"
+media = "媒体频道"
+category = "分类"
+public_thread = "公开讨论串"
+private_thread = "私人讨论串"
+news_thread = "公告讨论串"
+# 在线状态
+online = "🟢 在线"
+idle = "🌙 闲置"
+dnd = "⛔ 勿扰"
+offline = "⚫ 离线"
+# 活动类型
+playing = "正在玩"
+streaming = "正在直播"
+listening = "正在听"
+watching = "正在看"
+competing = "正在参赛"
+custom = "自定义状态"
+# 验证等级
+none = "无"
+low = "低"
+medium = "中"
+high = "高"
+highest = "最高"
+# 默认通知与内容过滤
+all_messages = "所有消息"
+only_mentions = "仅 @提及"
+disabled = "关闭"
+no_role = "没有身份组的成员"
+all_members = "所有成员"
+# 年龄分级
+default = "默认"
+safe = "安全"
+explicit = "露骨"
+age_restricted = "年龄限制"
+# 视频画质
+auto = "自动"
+full = "720p"
+# 论坛排序
+latest_activity = "最新动态"
+creation_date = "创建时间"
+# 系统消息
+join_notifications = "新成员欢迎消息"
+join_notification_replies = "欢迎消息的贴纸回应"
+premium_subscriptions = "加成通知"
+guild_reminder_notifications = "设置建议"
+# 预定活动状态
+scheduled = "已安排"
+active = "进行中"
+completed = "已结束"
+canceled = "已取消"
+# 自动管理
+keyword = "关键词"
+harmful_link = "有害链接"
+spam = "垃圾消息"
+keyword_preset = "内建词库"
+mention_spam = "大量提及"
+block_message = "拦截消息"
+send_alert_message = "发送警报"
+timeout = "禁言"
+# 整合服务类型
+discord = "机器人"
+twitch = "Twitch"
+youtube = "YouTube"
+guild_subscription = "伺服器订阅"
+# 付费权益类型
+purchase = "购买"
+premium_subscription = "Nitro 订阅"
+developer_gift = "开发者赠送"
+test_mode_purchase = "测试购买"
+free_purchase = "免费领取"
+user_gift = "用户赠送"
+premium_purchase = "Nitro 领取"
+application_subscription = "应用订阅"
+# 成员标记
+did_rejoin = "曾离开后重新加入"
+completed_onboarding = "完成新手引导"
+bypasses_verification = "免验证"
+started_onboarding = "开始新手引导"
+
+[names.permissions]
+administrator = "管理员"
+view_channel = "查看频道"
+manage_channels = "管理频道"
+manage_roles = "管理身份组"
+manage_emojis = "管理表情"
+view_audit_log = "查看审核日志"
+view_guild_insights = "查看伺服器数据分析"
+manage_webhooks = "管理 Webhook"
+manage_guild = "管理伺服器"
+create_instant_invite = "创建邀请"
+change_nickname = "更改昵称"
+manage_nicknames = "管理昵称"
+kick_members = "踢出成员"
+ban_members = "封禁成员"
+moderate_members = "禁言成员"
+send_messages = "发送消息"
+send_messages_in_threads = "在讨论串发送消息"
+create_public_threads = "创建公开讨论串"
+create_private_threads = "创建私人讨论串"
+embed_links = "嵌入链接"
+attach_files = "附加文件"
+add_reactions = "添加反应"
+external_emojis = "使用外部表情"
+external_stickers = "使用外部贴纸"
+mention_everyone = "提及 @everyone"
+manage_messages = "管理消息"
+pin_messages = "置顶消息"
+bypass_slowmode = "不受慢速模式限制"
+manage_threads = "管理讨论串"
+read_message_history = "读取消息历史"
+send_tts_messages = "发送文字转语音"
+send_voice_messages = "发送语音消息"
+send_polls = "创建投票"
+connect = "连接语音"
+speak = "说话"
+stream = "视频与直播"
+use_soundboard = "使用音板"
+use_external_sounds = "使用外部音效"
+use_voice_activation = "使用语音感应"
+priority_speaker = "优先发言"
+mute_members = "使成员静音"
+deafen_members = "使成员拒听"
+move_members = "移动成员"
+set_voice_channel_status = "设置语音频道状态"
+request_to_speak = "请求发言"
+manage_events = "管理活动"
+use_slash_commands = "使用应用指令"
+start_embedded_activities = "使用活动"
+use_external_apps = "使用外部应用"
+view_creator_monetization_analytics = "查看创作者营收分析"
+
+[names.audit_actions]
+guild_update = "更新伺服器"
+channel_create = "创建频道"
+channel_update = "更新频道"
+channel_delete = "删除频道"
+overwrite_create = "新增频道权限"
+overwrite_update = "更新频道权限"
+overwrite_delete = "删除频道权限"
+kick = "踢出成员"
+member_prune = "清理不活跃成员"
+ban = "封禁成员"
+unban = "解除封禁"
+member_update = "更新成员"
+member_role_update = "更新成员身份组"
+member_move = "移动语音成员"
+member_disconnect = "断开语音成员"
+bot_add = "添加机器人"
+role_create = "创建身份组"
+role_update = "更新身份组"
+role_delete = "删除身份组"
+invite_create = "创建邀请"
+invite_update = "更新邀请"
+invite_delete = "删除邀请"
+webhook_create = "创建 Webhook"
+webhook_update = "更新 Webhook"
+webhook_delete = "删除 Webhook"
+emoji_create = "新增表情"
+emoji_update = "更新表情"
+emoji_delete = "删除表情"
+message_delete = "删除消息"
+message_bulk_delete = "批量删除消息"
+message_pin = "置顶消息"
+message_unpin = "取消置顶消息"
+integration_create = "新增整合服务"
+integration_update = "更新整合服务"
+integration_delete = "删除整合服务"
+stage_instance_create = "开启舞台"
+stage_instance_update = "更新舞台"
+stage_instance_delete = "结束舞台"
+sticker_create = "新增贴纸"
+sticker_update = "更新贴纸"
+sticker_delete = "删除贴纸"
+scheduled_event_create = "创建活动"
+scheduled_event_update = "更新活动"
+scheduled_event_delete = "取消活动"
+thread_create = "创建讨论串"
+thread_update = "更新讨论串"
+thread_delete = "删除讨论串"
+application_command_permission_update = "更新指令权限"
+auto_moderation_rule_create = "创建自动管理规则"
+auto_moderation_rule_update = "更新自动管理规则"
+auto_moderation_rule_delete = "删除自动管理规则"
+auto_moderation_block_message = "自动管理拦截消息"
+auto_moderation_flag_to_channel = "自动管理发送警报"
+auto_moderation_user_communication_disabled = "自动管理禁言成员"
+creator_monetization_request_created = "申请创作者营收"
+creator_monetization_terms_accepted = "接受创作者营收条款"
+onboarding_question_create = "创建新手引导问题"
+onboarding_question_update = "更新新手引导问题"
+onboarding_update = "更新新手引导"
+server_guide_create = "创建伺服器指南"
+server_guide_update = "更新伺服器指南"
+voice_channel_status_update = "更新语音频道状态"
+voice_channel_status_delete = "清除语音频道状态"
+# 以下是 py-cord 还不认得的操作，会以 unknown_编号 的形式出现
+unknown_130 = "新增音板声音"
+unknown_131 = "更新音板声音"
+unknown_132 = "删除音板声音"
+unknown_146 = "自动管理隔离成员"

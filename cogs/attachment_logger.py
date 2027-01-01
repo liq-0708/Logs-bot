@@ -1,102 +1,113 @@
+"""附件备份：有人发附件就先存一份，消息被删了也还找得到。"""
+
+import asyncio
+
 import discord
 from discord.ext import commands
-import database.db as db
+
+from app_py import texts
+from app_py.changes import join
+from app_py.events import log_channel
+from app_py.sender import Sender
+
+MAX_REMEMBERED = 10_000  # 记住最近几则备份的位置
+
+
+def about(message: discord.Message | None) -> dict:
+    user = message and message.author
+    return {
+        "user": user and user.mention,
+        "user_name": user and str(user),
+        "user_id": user and user.id,
+        "avatar": user and user.display_avatar.url,
+    }
+
+
+async def download(attachments, limit: int, *, use_cached: bool = False) -> tuple[list[discord.File], list[str]]:
+    """下载附件，返回（档案，没能下载的档名）。超过伺服器上传上限的就不下载了。"""
+    files, failed = [], []
+    for attachment in attachments:
+        try:
+            if attachment.size > limit:
+                raise ValueError("超过伺服器的上传上限")
+            files.append(await attachment.to_file(use_cached=use_cached))
+        except Exception as error:
+            print(f"[AttachmentLogger] 无法下载附件 {attachment.filename}: {error}")
+            failed.append(attachment.filename)
+    return files, failed
+
 
 class AttachmentLogger(discord.Cog):
     def __init__(self, bot: discord.Bot):
         self.bot = bot
-        # message_id -> list of discord.File-ready data (stored as attachment objects)
-        # We store the actual discord.Attachment objects; files are re-fetched on delete
-        self._cache: dict[int, list[discord.Attachment]] = {}
-
-    async def _get_attach_channel(self, guild: discord.Guild) -> discord.TextChannel | None:
-        config = db.get_guild_config(guild.id)
-        ch_id = config.get("attachment_channel")
-        if not ch_id:
-            return None
-        return guild.get_channel(ch_id)
+        self.sender = Sender()
+        self.backups: dict[int, asyncio.Task] = {}  # 消息 ID → 备份工作，做完会得到备份消息的链接
+        self.slots = asyncio.Semaphore(3)  # 同时只处理几则，避免一次下载太多占满内存
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
-        if message.author.bot or not message.guild or not message.attachments:
+        if message.guild is None or message.author.bot or not message.attachments:
             return
-
-        # Cache the attachment objects keyed by message id
-        self._cache[message.id] = message.attachments
-
-        attach_channel = await self._get_attach_channel(message.guild)
-        if not attach_channel:
+        channel = log_channel(message.guild, "attachment_backup")
+        if channel is None:
             return
+        self.backups[message.id] = asyncio.create_task(self.backup(channel, message))
+        if len(self.backups) > MAX_REMEMBERED:
+            del self.backups[next(iter(self.backups))]
 
-        files = []
-        for attachment in message.attachments:
+    async def backup(self, channel: discord.TextChannel, message: discord.Message) -> str | None:
+        async with self.slots:
+            files, failed = await download(message.attachments, channel.guild.filesize_limit)
+            embed = texts.embed(
+                "events.attachment_backup",
+                **about(message),
+                channel=message.channel.mention,
+                link=message.jump_url,
+                message_id=message.id,
+                failed=join(failed),
+            )
             try:
-                files.append(await attachment.to_file())
-            except Exception as e:
-                print(f"[AttachmentLogger] 无法下载附件: {e}")
-
-        if not files:
-            return
-
-        embed = discord.Embed(
-            title="📁 附件备份",
-            color=discord.Color.blurple(),
-            timestamp=discord.utils.utcnow()
-        )
-        embed.add_field(name="作者", value=f"{message.author.mention} (`{message.author.id}`)", inline=True)
-        embed.add_field(name="频道", value=message.channel.mention, inline=True)
-        embed.add_field(name="跳转", value=f"[点击]({message.jump_url})", inline=True)
-        embed.set_footer(text=f"消息 ID: {message.id}")
-
-        try:
-            await attach_channel.send(embed=embed, files=files)
-        except Exception as e:
-            print(f"[AttachmentLogger] 无法发送到附件频道: {e}")
+                sent = await channel.send(embed=embed, files=files)
+            except Exception as error:
+                print(f"[AttachmentLogger] 无法发送到附件频道: {error}")
+                return None
+            return sent.jump_url if files else None
 
     @commands.Cog.listener()
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent):
-        if not payload.guild_id:
-            return
+        await self.report(payload, payload.message_id, payload.cached_message)
 
-        cached_attachments = self._cache.pop(payload.message_id, None)
-        if not cached_attachments:
-            return  # 没有附件缓存，不做处理
+    @commands.Cog.listener()
+    async def on_raw_bulk_message_delete(self, payload: discord.RawBulkMessageDeleteEvent):
+        cached = {message.id: message for message in payload.cached_messages}
+        for message_id in payload.message_ids:
+            await self.report(payload, message_id, cached.get(message_id))
 
+    async def report(self, payload, message_id: int, message: discord.Message | None) -> None:
+        backup = self.backups.pop(message_id, None)
         guild = self.bot.get_guild(payload.guild_id)
-        if not guild:
+        channel = log_channel(guild, "attachment_delete")
+        attachments = message.attachments if message and not message.author.bot else []
+        if channel is None or not (backup or attachments):
             return
 
-        attach_channel = await self._get_attach_channel(guild)
-        if not attach_channel:
-            return
-
-        # 尝试重新下载并发送被删除消息中的附件
-        files = []
-        for attachment in cached_attachments:
-            try:
-                files.append(await attachment.to_file())
-            except Exception:
-                pass  # 附件 URL 已失效则跳过
-
-        if not files:
-            return
-
-        author_info = ""
-        if payload.cached_message:
-            author_info = f"\n作者：{payload.cached_message.author.mention} (`{payload.cached_message.author.id}`)"
-
-        embed = discord.Embed(
-            title="🗑️ 已删除消息的附件",
-            description=f"频道：<#{payload.channel_id}>{author_info}",
-            color=discord.Color.red(),
-            timestamp=discord.utils.utcnow()
+        link, files = await backup if backup else None, []
+        if link is None:  # 没有备份，只能趁 Discord 的暂存还在时抢救看看
+            async with self.slots:
+                files, _ = await download(attachments, guild.filesize_limit, use_cached=True)
+        embed = texts.embed(
+            "events.attachment_delete",
+            **about(message),
+            channel=f"<#{payload.channel_id}>",
+            message_id=message_id,
+            files=join(attachment.filename for attachment in attachments),
+            backup_link=link,
         )
-        embed.set_footer(text=f"消息 ID: {payload.message_id}")
+        if files:
+            await channel.send(embed=embed, files=files)
+        else:
+            self.sender.send(channel, embed)
 
-        try:
-            await attach_channel.send(embed=embed, files=files)
-        except Exception as e:
-            print(f"[AttachmentLogger] 无法发送已删除附件: {e}")
 
 def setup(bot):
     bot.add_cog(AttachmentLogger(bot))

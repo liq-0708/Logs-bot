@@ -1,146 +1,153 @@
+"""防炸群：提醒可疑的新成员，自动封禁跨频道洗版的人。"""
+
+import asyncio
+import re
+import time
+from datetime import timedelta
+
 import discord
 from discord.ext import commands
-import database.db as db
-import re
-from datetime import timedelta
-import time
 
-class BanButton(discord.ui.Button):
-    def __init__(self, member_id: int):
-        super().__init__(label="立即封禁 (Ban)", style=discord.ButtonStyle.danger, custom_id=f"ban_btn_{member_id}")
-        self.member_id = member_id
+from app_py import db, texts
+from app_py.events import log_channel
 
-    async def callback(self, interaction: discord.Interaction):
-        if not interaction.user.guild_permissions.ban_members:
-            return await interaction.response.send_message("您没有权限封禁成员。", ephemeral=True)
-            
-        guild = interaction.guild
-        member = guild.get_member(self.member_id)
-        if member:
-            try:
-                await member.ban(reason="管理员手动封禁（可疑账号）")
-                await interaction.response.send_message(f"已封禁 {member.mention}。", ephemeral=True)
-                self.disabled = True
-                await interaction.message.edit(view=self.view)
-            except discord.Forbidden:
-                await interaction.response.send_message("机器人权限不足，无法封禁该成员。", ephemeral=True)
-        else:
-            await interaction.response.send_message("找不到该成员（可能已经离开或被封禁）。", ephemeral=True)
+WINDOW_SECONDS = 10  # 几秒之内
+CHANNEL_LIMIT = 3  # 在几个不同的频道发送无意义消息，就自动封禁
+DELETE_SECONDS = 0  # 自动封禁时，顺便删除对方最近几秒内的消息（0 = 不删，最多 604800）
+
+ONLY_LINK = re.compile(r"https?://\S+")
+ENGLISH_NAME = re.compile(r"[A-Za-z0-9 _.]+")
+BAN_BUTTON = "ban_btn_"
+
+
+def alert(guild_id: int) -> dict:
+    """提醒文字，前面会 @ 配置时选的通知对象。"""
+    config = db.get_guild_config(guild_id)
+    roles = [f"<@&{role_id}>" for role_id in config.get("sus_roles", [])]
+    users = [f"<@{user_id}>" for user_id in config.get("sus_users", [])]
+    return {
+        "content": " ".join([*roles, *users, texts.get("anti_raid.alert")]),
+        "allowed_mentions": discord.AllowedMentions(everyone=False, roles=True, users=True),
+    }
+
+
+def about(user: discord.Member) -> dict:
+    return {
+        "user": user.mention,
+        "user_name": str(user),
+        "user_id": user.id,
+        "avatar": user.display_avatar.url,
+    }
+
+
+def ban_view(user_id: int, *, disabled: bool = False) -> discord.ui.View:
+    # 按钮由下面的 on_interaction 处理，所以机器人重启之后，旧的提醒也还能按
+    button = discord.ui.Button(
+        label=texts.get("anti_raid.button_ban"),
+        style=discord.ButtonStyle.danger,
+        custom_id=f"{BAN_BUTTON}{user_id}",
+        disabled=disabled,
+    )
+    return discord.ui.View(button, timeout=None, store=False)
+
+
+def signature(message: discord.Message) -> str | None:
+    """用来判断洗版的特征：纯附件和纯链接一律视为同一种，其他则要内容完全相同才算。"""
+    content = message.content.strip()
+    if ONLY_LINK.fullmatch(content) or (message.attachments and not content):
+        return ""
+    return content or None
+
 
 class AntiRaid(discord.Cog):
     def __init__(self, bot: discord.Bot):
         self.bot = bot
-        self.message_cache = {}  # user_id -> [(timestamp, channel_id, content, has_attachment, is_url)]
+        self.recent: dict[tuple[int, int], list] = {}  # (伺服器, 用户) → 最近的 (时间, 频道, 特征)
+        self.handled: set[tuple[int, int]] = set()  # 刚处理过的人，避免同一波重复封禁和通知
 
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
-        if member.bot: return
-        
-        now = discord.utils.utcnow()
-        account_age = now - member.created_at
-        
-        is_english_name = bool(re.fullmatch(r'[A-Za-z0-9 _]+', member.name))
-        no_avatar = member.avatar is None
-        is_new_account = account_age < timedelta(days=30)
-        
-        reasons = []
-        if is_english_name and no_avatar:
-            reasons.append("名字仅为英文且无头像")
-        if is_new_account:
-            reasons.append(f"账号创建于 1 个月内 ({account_age.days} 天前)")
-            
-        if reasons:
-            config = db.get_guild_config(member.guild.id)
-            raid_ch_id = config.get("anti_raid_channel")
-            if not raid_ch_id: return
-            raid_channel = member.guild.get_channel(raid_ch_id)
-            if not raid_channel: return
-            
-            sus_roles = config.get("sus_roles", [])
-            sus_users = config.get("sus_users", [])
-            role_mentions = " ".join([f"<@&{r}>" for r in sus_roles])
-            user_mentions = " ".join([f"<@{u}>" for u in sus_users])
-            mentions = f"{role_mentions} {user_mentions}".strip()
-            
-            embed = discord.Embed(
-                title="⚠️ 发现可疑账号",
-                description=f"**成员**: {member.mention} (`{member.id}`)\n**注册时间**: {discord.utils.format_dt(member.created_at, 'R')}\n**可疑原因**:\n- " + "\n- ".join(reasons),
-                color=discord.Color.yellow(),
-                timestamp=now
-            )
-            embed.set_thumbnail(url=member.display_avatar.url)
-            
-            view = discord.ui.View(timeout=None)
-            view.add_item(BanButton(member.id))
-            
-            await raid_channel.send(content=f"{mentions} 请注意可疑账号！" if mentions else "请注意可疑账号！", embed=embed, view=view)
+        channel = log_channel(member.guild, "suspicious_join")
+        if member.bot or channel is None:
+            return
 
-    def is_meaningless(self, content: str, has_attachment: bool, last_content: str = None) -> bool:
-        if has_attachment and not content:
-            return True # Only image/file
-        
-        url_regex = re.compile(r'https?://(?:[-\w.]|(?:%[\da-fA-F]{2}))+')
-        if content and url_regex.fullmatch(content.strip()):
-            return True # Only link
-            
-        if content and last_content and content == last_content:
-            return True # Same content
-            
-        return False
+        age = discord.utils.utcnow() - member.created_at
+        reasons = []
+        if member.avatar is None and ENGLISH_NAME.fullmatch(member.display_name):
+            reasons.append(texts.get("anti_raid.reason_name"))
+        if age < timedelta(days=30):
+            reasons.append(texts.get("anti_raid.reason_new", days=age.days))
+        if not reasons:
+            return
+
+        embed = texts.embed(
+            "events.suspicious_join",
+            **about(member),
+            created=discord.utils.format_dt(member.created_at, "R"),
+            reasons="\n".join(texts.get("values.item", item=reason) for reason in reasons),
+        )
+        await channel.send(embed=embed, view=ban_view(member.id), **alert(member.guild.id))
+
+    @commands.Cog.listener()
+    async def on_interaction(self, interaction: discord.Interaction):
+        custom_id = (interaction.data or {}).get("custom_id", "")
+        if not custom_id.startswith(BAN_BUTTON):
+            return
+
+        guild, moderator = interaction.guild, interaction.user
+        user_id = int(custom_id.removeprefix(BAN_BUTTON))
+        member = guild.get_member(user_id)
+        outranked = member is None or moderator == guild.owner or moderator.top_role > member.top_role
+        if not (moderator.guild_permissions.ban_members and outranked):
+            await interaction.response.send_message(texts.get("anti_raid.no_permission"), ephemeral=True)
+            return
+
+        try:
+            await guild.ban(discord.Object(user_id), reason=texts.get("reasons.ban_button"))
+        except discord.Forbidden:
+            await interaction.response.send_message(texts.get("anti_raid.forbidden"), ephemeral=True)
+        except discord.NotFound:
+            await interaction.response.send_message(texts.get("anti_raid.not_found"), ephemeral=True)
+        else:
+            await interaction.response.edit_message(view=ban_view(user_id, disabled=True))
+            await interaction.followup.send(texts.get("anti_raid.banned", user=f"<@{user_id}>"), ephemeral=True)
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
-        if message.author.bot or not message.guild: return
-        
-        user_id = message.author.id
-        now_ts = time.time()
-        channel_id = message.channel.id
-        content = message.content
-        has_attachment = bool(message.attachments)
-        
-        if user_id not in self.message_cache:
-            self.message_cache[user_id] = []
-            
-        cache = self.message_cache[user_id]
-        
-        # Clean up cache older than 10 seconds
-        cache = [msg for msg in cache if now_ts - msg[0] < 10]
-        
-        last_content = cache[-1][2] if cache else None
-        
-        meaningless = self.is_meaningless(content, has_attachment, last_content)
-        
-        if meaningless:
-            # Check if previous was also meaningless in a DIFFERENT channel
-            for past_msg in cache:
-                p_ts, p_ch, p_content, p_att, p_mean = past_msg
-                if p_mean and p_ch != channel_id:
-                    # Trigger RAID BAN
-                    try:
-                        await message.author.ban(reason="自动防炸群：短时间内跨频道发送无意义消息")
-                        
-                        # Notify
-                        config = db.get_guild_config(message.guild.id)
-                        raid_ch_id = config.get("anti_raid_channel")
-                        if raid_ch_id:
-                            raid_channel = message.guild.get_channel(raid_ch_id)
-                            if raid_channel:
-                                embed = discord.Embed(
-                                    title="🚨 自动防炸群拦截",
-                                    description=f"**成员**: {message.author.mention} (`{message.author.id}`) 已被自动封禁。\n**原因**: 短时间内跨频道发送多条无意义消息（纯图片、纯链接或复读）。",
-                                    color=discord.Color.red(),
-                                    timestamp=discord.utils.utcnow()
-                                )
-                                await raid_channel.send(embed=embed)
-                    except discord.Forbidden:
-                        pass
-                    
-                    # Clear cache to avoid multiple bans
-                    self.message_cache[user_id] = []
-                    return
-                    
-        cache.append((now_ts, channel_id, content, has_attachment, meaningless))
-        self.message_cache[user_id] = cache
+        guild, member = message.guild, message.author
+        channel = log_channel(guild, "raid_ban")
+        if channel is None or member.bot or not isinstance(member, discord.Member):
+            return
+        if member.guild_permissions.manage_messages:  # 管理人员可能会同时在多个频道发公告，不列入侦测
+            return
+        if not self.is_raiding((guild.id, member.id), message):
+            return
+
+        try:
+            await guild.ban(member, delete_message_seconds=DELETE_SECONDS, reason=texts.get("reasons.raid"))
+        except discord.Forbidden:
+            await channel.send(embed=texts.embed("anti_raid.ban_failed", **about(member)), **alert(guild.id))
+        else:
+            await channel.send(embed=texts.embed("events.raid_ban", **about(member)))
+
+    def is_raiding(self, key: tuple[int, int], message: discord.Message) -> bool:
+        """短时间内，有没有在太多频道发送同样的（或无意义的）内容。"""
+        now, mark = time.monotonic(), signature(message)
+        if mark is None or key in self.handled:
+            return False
+
+        if len(self.recent) > 1000:  # 清掉早就没动静的人，避免越积越多
+            self.recent = {key: sent for key, sent in self.recent.items() if now - sent[-1][0] < WINDOW_SECONDS}
+        sent = [item for item in self.recent.get(key, []) if now - item[0] < WINDOW_SECONDS]
+        sent.append((now, message.channel.id, mark))
+        self.recent[key] = sent
+        if len({channel_id for _, channel_id, other in sent if other == mark}) < CHANNEL_LIMIT:
+            return False
+
+        self.handled.add(key)
+        asyncio.get_running_loop().call_later(60, self.handled.discard, key)
+        return True
+
 
 def setup(bot):
     bot.add_cog(AntiRaid(bot))
